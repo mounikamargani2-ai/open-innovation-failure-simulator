@@ -1,0 +1,95 @@
+async function simulate() {
+  const partner = document.getElementById('partner').value;
+  const budget = document.getElementById('budget').value;
+  const result = document.getElementById('result');
+  
+  result.innerText = '⏳ Generating explanation...';
+  result.style.color = '#fff';
+
+  try {
+    // 1. Update the URL to point to your local/Vercel API endpoint
+    const response = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // 2. Wrap the inputs into a prompt for the Gemini API
+      body: JSON.stringify({ 
+        prompt: `Explain a potential innovation failure scenario where a company partners with a ${partner} with a ${budget} budget. Include a status like ✅ Success, ⚠ Partial Failure, or ❌ Fail.` 
+      })
+    });
+
+    const data = await response.json();
+    
+    // 3. Your API returns { response: "..." }, not { explanation: "..." }
+    const explanation = data.response; 
+    result.innerText = explanation;
+
+    // Color coding logic
+    if (explanation.includes('Success') || explanation.includes('✅')) {
+      result.style.color = 'lightgreen';
+    } else if (explanation.includes('Partial Failure') || explanation.includes('⚠')) {
+      result.style.color = 'orange';
+    } else if (explanation.includes('Fail') || explanation.includes('❌')) {
+      result.style.color = 'red';
+    } else {
+      result.style.color = '#fff';
+    }
+  } catch (error) {
+    console.error(error);
+    result.innerText = '⚠ Could not generate explanation. Try again.';
+    result.style.color = 'red';
+  }
+}
+window.simulate = simulate;
+
+// Innovation Idea Form Handler - Calls Vercel API
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.getElementById('innovation-form');
+  const textarea = document.getElementById('innovation-idea');
+  const resultDiv = document.getElementById('idea-result');
+
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const idea = textarea.value.trim();
+      if (!idea) {
+        alert('Please enter your innovation idea.');
+        return;
+      }
+
+      // Show loading state
+      resultDiv.textContent = '⏳ Analyzing your innovation idea with Gemini...';
+      resultDiv.style.color = '#fff';
+
+      try {
+        // Create prompt for Gemini
+        const prompt = `Analyze and evaluate this innovation idea: "${idea}". Provide a detailed assessment including: (1) Feasibility, (2) Market potential, (3) Key challenges, (4) Implementation roadmap, and (5) Success factors. Keep the response concise but comprehensive.`;
+
+        // Call Vercel API function (using /api/analyze endpoint)
+        const response = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ prompt })
+        });
+
+        if (!response.ok) {
+          throw new Error(`API error: ${response.status}`);
+        }
+
+        const data = await response.json();
+        const geminiResponse = data.response;
+
+        // Display Gemini response
+        resultDiv.innerHTML = `<strong>Gemini Analysis:</strong><br/><br/>${geminiResponse.replace(/\n/g, '<br/>')}`;
+        resultDiv.style.color = 'lightblue';
+        textarea.value = '';
+      } catch (error) {
+        console.error('Error:', error);
+        resultDiv.textContent = '❌ Error analyzing idea. Please try again.';
+        resultDiv.style.color = 'red';
+      }
+    });
+  }
+});
